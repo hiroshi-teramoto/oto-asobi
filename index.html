@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#081831">
+<title>音あそび ― フーリエ級数と音楽｜関西大学 数学科</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Outfit:wght@300;500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#081831; --navy2:#0e2547; --card:#12294ecc; --line:#2a4a7e;
+    --gold:#f0b03c; --gold2:#e0971e; --blue:#5aa2e8; --blue2:#2f7fd0;
+    --txt:#f2f6fc; --sub:#9fb4d4; --dim:#6d84a8;
+    --radius:20px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0; min-height:100%;}
+  body{
+    background:var(--navy); color:var(--txt);
+    font-family:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,system-ui,sans-serif;
+    overscroll-behavior:none;
+    -webkit-font-smoothing:antialiased;
+  }
+  /* ---- aurora background ---- */
+  .bg{position:fixed; inset:0; z-index:-1; overflow:hidden; background:
+      radial-gradient(1200px 800px at 85% -10%, #14396e 0%, transparent 60%),
+      radial-gradient(900px 700px at -15% 30%, #0e2f5c 0%, transparent 55%),
+      var(--navy);}
+  .bg::before, .bg::after{
+    content:""; position:absolute; width:60vmax; height:60vmax; border-radius:50%;
+    filter:blur(90px); opacity:.35; will-change:transform;
+  }
+  .bg::before{background:radial-gradient(circle, #1c5aa8 0%, transparent 60%);
+    top:-20vmax; right:-15vmax; animation:drift1 26s ease-in-out infinite alternate;}
+  .bg::after{background:radial-gradient(circle, #a86e14 0%, transparent 62%);
+    bottom:-30vmax; left:-18vmax; opacity:.22; animation:drift2 32s ease-in-out infinite alternate;}
+  @keyframes drift1{from{transform:translate(0,0) scale(1);} to{transform:translate(-8vmax,6vmax) scale(1.15);}}
+  @keyframes drift2{from{transform:translate(0,0) scale(1.1);} to{transform:translate(9vmax,-7vmax) scale(1);}}
+
+  /* ---- header ---- */
+  header{padding:calc(14px + env(safe-area-inset-top)) 18px 10px; text-align:center;}
+  .kicker{font-family:Outfit,sans-serif; font-size:11px; letter-spacing:.35em; color:var(--gold);
+    text-transform:uppercase; margin:0 0 4px;}
+  header h1{margin:0; font-size:clamp(22px,6.4vw,30px); font-weight:900; letter-spacing:.04em; line-height:1.25;}
+  header h1 .accent{background:linear-gradient(100deg,#ffd98a,var(--gold) 55%,#d07f10);
+    -webkit-background-clip:text; background-clip:text; color:transparent;}
+  header .sub{margin:6px 0 0; font-size:12px; color:var(--sub); letter-spacing:.06em;}
+
+  main{padding:6px 14px calc(48px + env(safe-area-inset-bottom)); max-width:560px; margin:0 auto;}
+
+  /* ---- tabs ---- */
+  .tabs{display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin:12px 0 14px;
+    position:sticky; top:8px; z-index:5; padding:6px; border-radius:16px;
+    background:#0a1e3ce6; border:1px solid var(--line); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);}
+  .tab{padding:8px 2px 7px; border-radius:11px; text-align:center; cursor:pointer;
+    color:var(--dim); transition:all .18s ease; user-select:none;}
+  .tab .ico{display:block; font-size:17px; line-height:1.2; filter:grayscale(1) opacity(.6); transition:filter .18s;}
+  .tab .lbl{display:block; font-size:10px; font-weight:700; letter-spacing:.02em; margin-top:2px;}
+  .tab.active{background:linear-gradient(160deg,#f7c65f,#dd9012); color:#231500; box-shadow:0 4px 14px #e0971e55;}
+  .tab.active .ico{filter:none;}
+
+  /* ---- cards ---- */
+  section{display:none;}
+  section.show{display:block; animation:rise .3s ease;}
+  @keyframes rise{from{opacity:0; transform:translateY(10px);} to{opacity:1; transform:none;}}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    padding:20px 18px 22px; backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    box-shadow:0 18px 44px #02081666;}
+  .card + .card{margin-top:12px;}
+  h2{margin:0 0 4px; font-size:18px; font-weight:900; letter-spacing:.03em;}
+  h2 .no{font-family:Outfit,sans-serif; color:var(--gold); margin-right:8px; font-weight:800;}
+  .lead{margin:0 0 16px; font-size:12.5px; color:var(--sub); line-height:1.75;}
+  .lead b{color:var(--gold); font-weight:700;}
+
+  /* ---- big play button ---- */
+  .bigbtn{position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:2px; width:100%; min-height:118px; border-radius:22px; border:none; cursor:pointer;
+    font-family:inherit; font-size:20px; font-weight:900; letter-spacing:.05em; color:#241703;
+    background:linear-gradient(165deg,#ffd784,#eda51e 55%,#c97e0a);
+    box-shadow:0 7px 0 #96610a, 0 16px 30px #e0971e33, inset 0 1px 0 #ffe8b8;
+    user-select:none; touch-action:none; transition:transform .06s, box-shadow .06s;}
+  .bigbtn small{font-size:11px; font-weight:700; letter-spacing:.14em; opacity:.65;}
+  .bigbtn.holding{transform:translateY(5px);
+    box-shadow:0 2px 0 #96610a, 0 6px 18px #e0971e44, inset 0 1px 0 #ffe8b8;}
+  .bigbtn.blue{color:#eaf3ff; background:linear-gradient(165deg,#6fb1f0,#2f7fd0 55%,#1c5da3);
+    box-shadow:0 7px 0 #164a83, 0 16px 30px #2f7fd033, inset 0 1px 0 #b9dcff;}
+  .bigbtn.blue.holding{box-shadow:0 2px 0 #164a83, 0 6px 18px #2f7fd044, inset 0 1px 0 #b9dcff;}
+  .bigbtn::after{content:""; position:absolute; inset:-3px; border-radius:25px;
+    border:2px solid #f0b03c00; transition:border-color .15s; pointer-events:none;}
+  .bigbtn.holding::after{border-color:#f0b03c88; animation:pulse 1.1s ease-out infinite;}
+  @keyframes pulse{0%{opacity:1; transform:scale(1);} 100%{opacity:0; transform:scale(1.06);}}
+
+  /* ---- sliders ---- */
+  .ctl{margin-top:18px;}
+  .ctl label{display:flex; align-items:baseline; justify-content:space-between;
+    font-size:12px; font-weight:700; color:var(--sub); letter-spacing:.08em; margin-bottom:4px;}
+  .val{font-family:Outfit,sans-serif; font-size:22px; font-weight:800; color:var(--gold);
+    font-variant-numeric:tabular-nums; letter-spacing:.02em;}
+  .val small{font-size:12px; font-weight:700; color:var(--dim); margin-left:2px;}
+  input[type=range]{-webkit-appearance:none; appearance:none; width:100%; height:38px; background:transparent; margin:0;}
+  input[type=range]::-webkit-slider-runnable-track{height:8px; border-radius:4px;
+    background:linear-gradient(90deg,#1d3a68,#2a4a7e);}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:26px; height:26px; margin-top:-9px;
+    border-radius:50%; background:radial-gradient(circle at 35% 30%, #ffe1a0, var(--gold) 60%, #c97e0a);
+    border:none; box-shadow:0 3px 10px #000a, 0 0 0 5px #f0b03c22;}
+  input[type=range]::-moz-range-track{height:8px; border-radius:4px; background:#22406f;}
+  input[type=range]::-moz-range-thumb{width:24px; height:24px; border:none; border-radius:50%;
+    background:var(--gold); box-shadow:0 3px 10px #000a;}
+
+  /* ---- pills ---- */
+  .pillrow{display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;}
+  .pill{flex:1 1 0; min-width:72px; padding:11px 4px 9px; border-radius:13px; border:1px solid var(--line);
+    background:#0d2246; color:var(--sub); font-size:12.5px; font-weight:700; line-height:1.45;
+    text-align:center; cursor:pointer; transition:all .16s; user-select:none;}
+  .pill small{display:block; font-family:Outfit,sans-serif; font-size:15px; font-weight:800; color:var(--txt); opacity:.9;}
+  .pill.on{background:linear-gradient(160deg,#6fb1f0,#2f7fd0); color:#eaf3ff; border-color:#5aa2e8;
+    box-shadow:0 6px 16px #2f7fd044;}
+  .pill.on small{color:#fff;}
+  .pill.ghost{flex:0 0 100%; background:transparent; border-style:dashed; color:var(--dim);}
+
+  /* ---- scope canvas ---- */
+  canvas{width:100%; height:96px; display:block; margin-top:16px; border-radius:14px;
+    background:linear-gradient(180deg,#050f20,#081831); border:1px solid #1b3560;}
+
+  .note{display:block; margin:16px 0 0; padding:12px 13px; border-radius:12px;
+    background:#0a1d3b99; border:1px solid #1e3a67; font-size:11.5px; color:var(--sub); line-height:1.7;}
+  .note::before{content:"✦ "; color:var(--gold); font-size:13px;}
+  .note b{color:var(--txt);}
+
+  /* ---- harmonics sliders ---- */
+  .harm{display:grid; grid-template-columns:34px 1fr 40px; gap:8px; align-items:center; margin-top:2px;}
+  .harm .num{font-family:Outfit,sans-serif; font-size:13px; font-weight:700; color:var(--dim); text-align:right; line-height:1.1;}
+  .harm .num em{display:block; font-style:normal; font-size:8.5px; letter-spacing:.05em; color:var(--gold);}
+  .harm .hv{font-family:Outfit,sans-serif; font-size:13px; font-weight:700; color:var(--gold);
+    text-align:right; font-variant-numeric:tabular-nums;}
+  .harm input[type=range]{height:30px;}
+  .harm input[type=range]::-webkit-slider-thumb{width:20px; height:20px; margin-top:-6px; box-shadow:0 2px 6px #000a;}
+
+  /* ---- beat meter ---- */
+  .beatmeter{margin-top:14px; text-align:center; font-size:12px; color:var(--sub); letter-spacing:.06em;}
+  .beatmeter .bpm{font-family:Outfit,sans-serif; font-size:26px; font-weight:800; color:var(--blue);
+    font-variant-numeric:tabular-nums;}
+  .beatmeter.zero .bpm{color:var(--gold);}
+
+  /* ---- toggle pill ---- */
+  .toggle{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:12px;
+    padding:13px 15px; border-radius:14px; background:#0d2246; border:1px solid var(--line); cursor:pointer;
+    font-size:14px; font-weight:700; user-select:none; transition:all .16s;}
+  .toggle .sw{position:relative; flex:0 0 52px; height:30px; border-radius:15px; background:#1a355f; transition:background .18s;}
+  .toggle .sw::after{content:""; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%;
+    background:#8fa6c8; transition:all .18s;}
+  .toggle.on .sw{background:linear-gradient(90deg,#eda51e,#c97e0a);}
+  .toggle.on .sw::after{left:25px; background:#fff;}
+  .toggle .st{font-family:Outfit,sans-serif; font-size:12px; color:var(--dim); font-weight:700;}
+  .toggle.on .st{color:var(--gold);}
+
+  footer{text-align:center; margin-top:26px; font-size:10.5px; color:var(--dim); letter-spacing:.12em; line-height:1.9;}
+  footer b{color:var(--sub); font-weight:700;}
+
+  /* ---- start overlay ---- */
+  .start-overlay{position:fixed; inset:0; z-index:50; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; text-align:center; padding:28px;
+    background:radial-gradient(900px 600px at 50% -10%, #14396e 0%, transparent 60%), #081831f5;
+    backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);}
+  .wavelogo{width:170px; height:56px; margin-bottom:18px;}
+  .wavelogo path{fill:none; stroke-width:3.4; stroke-linecap:round;}
+  .start-overlay .kicker{margin-bottom:8px;}
+  .start-overlay h1{font-size:27px; font-weight:900; margin:0 0 8px; letter-spacing:.05em;}
+  .start-overlay h1 .accent{background:linear-gradient(100deg,#ffd98a,var(--gold) 55%,#d07f10);
+    -webkit-background-clip:text; background-clip:text; color:transparent;}
+  .start-overlay p{color:var(--sub); font-size:13px; margin:0 0 30px; line-height:1.9;}
+  .start-btn{padding:18px 46px; font-size:18px; font-weight:900; letter-spacing:.1em; font-family:inherit;
+    border:none; border-radius:16px; color:#241703; cursor:pointer;
+    background:linear-gradient(165deg,#ffd784,#eda51e 55%,#c97e0a);
+    box-shadow:0 6px 0 #96610a, 0 18px 40px #e0971e44;}
+  .start-btn:active{transform:translateY(4px); box-shadow:0 2px 0 #96610a;}
+  .prep{margin-top:30px; padding:14px 18px; border-radius:14px; background:#0d224699;
+    border:1px solid var(--line); font-size:11.5px; color:var(--sub); line-height:2; text-align:left;}
+  .prep b{color:var(--gold);}
+  .prep .chk{color:var(--gold); margin-right:6px;}
+</style>
+</head>
+<body>
+<div class="bg"></div>
+
+<div class="start-overlay" id="startOverlay">
+  <svg class="wavelogo" viewBox="0 0 170 56" aria-hidden="true">
+    <path d="M4 28 Q14 4 24 28 T44 28 T64 28 T84 28 T104 28 T124 28 T144 28 T164 28" stroke="#2f7fd0" opacity=".55"/>
+    <path d="M4 28 Q24 -6 44 28 T84 28 T124 28 T164 28" stroke="#f0b03c"/>
+  </svg>
+  <p class="kicker">Kansai University · Mathematics</p>
+  <h1>音あそび<span class="accent"> ラボ</span></h1>
+  <p>模擬講義「フーリエ級数と音楽」<br>あなたのスマホが、今日だけ<b style="color:var(--gold)">楽器</b>になります。</p>
+  <button class="start-btn" id="startBtn">タップして はじめる</button>
+  <div class="prep">
+    <div><span class="chk">✓</span>音量ボタン(＋)で<b>音量を上げる</b>、イヤホンは<b>外して</b>スピーカーで</div>
+    <div><span class="chk">✓</span><b>マナーモード(消音)のまま</b>でも音が出ます</div>
+    <div><span class="chk">✓</span>音を出すのは<b>講師の合図</b>があってから</div>
+    <div style="margin-top:6px; color:#8fa6c8;">音が出ないときは → 音量を確認して、このページを<b>再読み込み</b></div>
+  </div>
+</div>
+
+<header>
+  <p class="kicker">Fourier Series &amp; Music</p>
+  <h1>音あそび<span class="accent"> ラボ</span></h1>
+  <p class="sub">スマホが楽器になる ― 関西大学 数学科 模擬講義</p>
+</header>
+
+<main>
+  <div class="tabs">
+    <div class="tab active" data-tab="solo"><span class="ico">🎵</span><span class="lbl">私の音</span></div>
+    <div class="tab" data-tab="chord"><span class="ico">🎹</span><span class="lbl">和音</span></div>
+    <div class="tab" data-tab="beat"><span class="ico">🌊</span><span class="lbl">うなり</span></div>
+    <div class="tab" data-tab="timbre"><span class="ico">🎛️</span><span class="lbl">音色ラボ</span></div>
+    <div class="tab" data-tab="missing"><span class="ico">👂</span><span class="lbl">消えた低音</span></div>
+  </div>
+
+  <!-- ① 私の音 -->
+  <section class="show" id="solo">
+    <div class="card">
+      <h2><span class="no">01</span>私の音（純音）</h2>
+      <p class="lead">いちばん素朴な音＝<b>サイン波</b>。ボタンを<b>押している間</b>だけ鳴ります。スライダーで音の高さ（周波数）が変わります。</p>
+      <button class="bigbtn" id="soloBtn">押すと鳴る<small>HOLD TO PLAY</small></button>
+      <div class="ctl">
+        <label>音の高さ <span class="val" id="soloHzV">440<small>Hz</small></span></label>
+        <input type="range" id="soloHz" min="220" max="880" step="1" value="440">
+      </div>
+      <canvas id="soloWave"></canvas>
+      <p class="note">この波がすべての音の<b>「素（もと）」</b>。ここからサイン波を重ねて、音の世界を組み立てていきます。</p>
+    </div>
+  </section>
+
+  <!-- ② みんなで和音 -->
+  <section id="chord">
+    <div class="card">
+      <h2><span class="no">02</span>みんなで和音 <span style="font-family:Outfit; color:var(--gold); font-size:15px;">4 : 5 : 6</span></h2>
+      <p class="lead">会場を3つのパートに分けます。自分のパートを選んで、<b>合図で全員いっしょ</b>に鳴らそう。3つ重なると「ドミソ」の和音が会場いっぱいに！</p>
+      <div class="pillrow">
+        <div class="pill" data-part="440">パート A<small>440 Hz</small></div>
+        <div class="pill" data-part="550">パート B<small>550 Hz</small></div>
+        <div class="pill" data-part="660">パート C<small>660 Hz</small></div>
+      </div>
+      <div class="pillrow"><div class="pill ghost" id="randPart">🎲 おまかせで決める</div></div>
+      <button class="bigbtn blue" id="chordBtn" style="margin-top:14px;">パートを選んでね<small>CHOOSE YOUR PART</small></button>
+      <p class="note">単純な整数比 <b>4:5:6</b> だから心地よく響く ― これが<b>ハーモニーの正体</b>。</p>
+    </div>
+  </section>
+
+  <!-- ③ うなり -->
+  <section id="beat">
+    <div class="card">
+      <h2><span class="no">03</span>うなり ― 会場が揺れる</h2>
+      <p class="lead">基準の<b>440 Hz</b>と、あなたの音を同時に鳴らします。少しずらすと「ワーンワーン」と揺れる＝<b>うなり</b>。ぴったり合わせると…？</p>
+      <button class="bigbtn" id="beatBtn">押すと鳴る<small>440 Hz ＋ YOUR TONE</small></button>
+      <div class="ctl">
+        <label>あなたの音 <span class="val" id="beatHzV">443.0<small>Hz</small></span></label>
+        <input type="range" id="beatHz" min="430" max="450" step="0.5" value="443">
+      </div>
+      <div class="beatmeter" id="beatMeter">うなりの速さ <span class="bpm" id="beatBpm">3.0</span> 回/秒</div>
+      <canvas id="beatWave"></canvas>
+      <p class="note">うなりの速さ＝<b>2つの周波数の差</b>。波形の膨らみと凹みが見えるはず。ぴったり 440 に合わせると うなりが消える ― これが<b>チューニング</b>です。</p>
+    </div>
+  </section>
+
+  <!-- ④ 音色ラボ -->
+  <section id="timbre">
+    <div class="card">
+      <h2><span class="no">04</span>音色ラボ ― 倍音を混ぜる</h2>
+      <p class="lead">基音（440 Hz）に<b>倍音</b>をどれだけ混ぜるかで「音色」が変わります。スライダーで、自分だけの音色をつくろう。</p>
+      <button class="bigbtn blue" id="timbreBtn">押すと鳴る<small>HOLD TO PLAY</small></button>
+      <div id="harmonics" style="margin-top:16px;"></div>
+      <div class="pillrow">
+        <div class="pill" data-preset="sine">サイン<small>純音</small></div>
+        <div class="pill" data-preset="saw">バイオリン風<small>1/n</small></div>
+        <div class="pill" data-preset="square">クラリネット風<small>奇数</small></div>
+      </div>
+      <canvas id="timbreWave"></canvas>
+      <p class="note">音色＝倍音の<b>「配合レシピ」</b>。同じ高さでも別の楽器に聞こえる理由が、この画面に詰まっています。</p>
+    </div>
+  </section>
+
+  <!-- ⑤ 消えた低音 -->
+  <section id="missing">
+    <div class="card">
+      <h2><span class="no">05</span>消えた低音</h2>
+      <p class="lead">220 Hz とその倍音を鳴らします。<b>基音（220 Hz）を消しても</b>…音の高さは変わって聞こえる？ 脳が「無い低音」を勝手に補うんです。</p>
+      <div class="toggle on" id="fundOn"><span>基音 220 Hz</span><span class="st">あり</span><span class="sw"></span></div>
+      <button class="bigbtn" id="missBtn" style="margin-top:14px;">押すと鳴る<small>HOLD TO PLAY</small></button>
+      <p class="note">正式名は<b>ミッシング・ファンダメンタル</b>。スマホの小さなスピーカーで重低音が聞こえるのは、この錯覚のおかげ。</p>
+    </div>
+  </section>
+
+  <footer>
+    <b>関西大学 サマーキャンパス ― 数学科 模擬講義</b><br>
+    「フーリエ級数と音楽 ― 音のレシピを数学で読み解く」
+  </footer>
+</main>
+
+<script>
+"use strict";
+let AC = null;
+let master = null;
+
+// iOS対策: 無音の<audio>をループ再生して WebAudio を「メディア音声」扱いにする。
+// これで消音スイッチ(マナーモード)の影響を受けなくなる(YouTube等と同じ扱い)。
+const SILENT_WAV = 'data:audio/wav;base64,UklGRmQGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YUAGAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';
+let unlockEl = null;
+function unlockMediaChannel(){
+  if(unlockEl) return;
+  unlockEl = new Audio(SILENT_WAV);
+  unlockEl.loop = true;
+  unlockEl.setAttribute('playsinline', '');
+  unlockEl.play().catch(()=>{ unlockEl = null; });
+}
+
+function ensureAudio(){
+  if(AC) return;
+  AC = new (window.AudioContext || window.webkitAudioContext)();
+  master = AC.createGain();
+  master.gain.value = 0.55;   // スマホのスピーカーでも十分聞こえる音量に
+  // 音割れ防止のコンプレッサーを挟む(多数の倍音を重ねても歪まない)
+  const comp = AC.createDynamicsCompressor();
+  comp.threshold.value = -10; comp.knee.value = 15; comp.ratio.value = 8;
+  comp.attack.value = 0.002; comp.release.value = 0.15;
+  master.connect(comp);
+  comp.connect(AC.destination);
+}
+// iOSは中断で state が 'interrupted' になることがあるので 'running' 以外は resume
+function wakeAudio(){
+  if(AC && AC.state !== 'running') AC.resume();
+}
+
+// ---- start overlay ----
+document.getElementById('startBtn').addEventListener('click', ()=>{
+  unlockMediaChannel();          // ユーザー操作の中で呼ぶ必要がある
+  ensureAudio();
+  wakeAudio();
+  // 無音を一瞬鳴らして iOS のオーディオを解錠
+  const o = AC.createOscillator(); const g = AC.createGain();
+  g.gain.value = 0.0001; o.connect(g); g.connect(AC.destination);
+  o.start(); o.stop(AC.currentTime + 0.02);
+  document.getElementById('startOverlay').style.display = 'none';
+});
+
+// 画面復帰時にオーディオが止まっていたら起こす
+document.addEventListener('visibilitychange', ()=>{
+  if(document.hidden) return;
+  wakeAudio();
+  if(unlockEl) unlockEl.play().catch(()=>{});
+});
+
+// ---- tabs ----
+document.querySelectorAll('.tab').forEach(t=>{
+  t.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('section').forEach(s=>s.classList.remove('show'));
+    t.classList.add('active');
+    document.getElementById(t.dataset.tab).classList.add('show');
+    stopAll();
+  });
+});
+
+// ---- voice helpers ----
+function makeOsc(freq, gainVal){
+  const o = AC.createOscillator();
+  o.type = 'sine'; o.frequency.value = freq;
+  const g = AC.createGain(); g.gain.value = 0;
+  o.connect(g); g.connect(master);
+  o.start();
+  g.gain.setTargetAtTime(gainVal, AC.currentTime, 0.01);
+  return {o, g};
+}
+function releaseVoice(v){
+  if(!v) return;
+  const now = AC.currentTime;
+  v.g.gain.setTargetAtTime(0, now, 0.03);
+  v.o.stop(now + 0.2);
+}
+
+let active = [];
+function stopAll(){ active.forEach(releaseVoice); active = []; }
+
+// 押す/離す を汎用化（マウス・タッチ・ペン対応）
+function bindHold(btn, onDown, onUp){
+  const down = (e)=>{ e.preventDefault(); unlockMediaChannel(); ensureAudio(); wakeAudio();
+    btn.classList.add('holding'); onDown(); };
+  const up = (e)=>{ e.preventDefault(); btn.classList.remove('holding'); onUp(); };
+  btn.addEventListener('pointerdown', down);
+  btn.addEventListener('pointerup', up);
+  btn.addEventListener('pointercancel', up);
+  btn.addEventListener('pointerleave', up);
+}
+
+// ====== ① 私の音 ======
+const soloHz = document.getElementById('soloHz');
+const soloHzV = document.getElementById('soloHzV');
+let soloVoice = null;
+soloHz.addEventListener('input', ()=>{
+  soloHzV.innerHTML = soloHz.value + '<small>Hz</small>';
+  if(soloVoice) soloVoice.o.frequency.value = +soloHz.value;
+});
+bindHold(document.getElementById('soloBtn'),
+  ()=>{ soloVoice = makeOsc(+soloHz.value, 0.9); active.push(soloVoice); startScope(soloVoice, 'soloWave'); },
+  ()=>{ releaseVoice(soloVoice); active = active.filter(v=>v!==soloVoice); soloVoice=null; stopScope('soloWave'); });
+
+// ====== ② みんなで和音 ======
+let chordFreq = null;
+document.querySelectorAll('#chord .pill[data-part]').forEach(p=>{
+  p.addEventListener('click', ()=>{
+    document.querySelectorAll('#chord .pill[data-part]').forEach(x=>x.classList.remove('on'));
+    p.classList.add('on'); chordFreq = +p.dataset.part;
+    document.getElementById('chordBtn').innerHTML =
+      '押すと鳴る<small>YOUR PART · ' + chordFreq + ' Hz</small>';
+  });
+});
+document.getElementById('randPart').addEventListener('click', ()=>{
+  const opts = document.querySelectorAll('#chord .pill[data-part]');
+  const pick = opts[Math.floor(Math.random()*opts.length)];
+  pick.click();
+});
+let chordVoice = null;
+bindHold(document.getElementById('chordBtn'),
+  ()=>{ if(!chordFreq) return; chordVoice = makeOsc(chordFreq, 0.9); active.push(chordVoice); },
+  ()=>{ releaseVoice(chordVoice); active = active.filter(v=>v!==chordVoice); chordVoice=null; });
+
+// ====== ③ うなり ======
+const beatHz = document.getElementById('beatHz');
+const beatHzV = document.getElementById('beatHzV');
+const beatBpm = document.getElementById('beatBpm');
+const beatMeter = document.getElementById('beatMeter');
+let beatVoices = [];
+function updateBeatUI(){
+  const f = +beatHz.value;
+  beatHzV.innerHTML = f.toFixed(1) + '<small>Hz</small>';
+  const d = Math.abs(f - 440);
+  beatBpm.textContent = d.toFixed(1);
+  beatMeter.classList.toggle('zero', d === 0);
+}
+beatHz.addEventListener('input', ()=>{
+  updateBeatUI();
+  if(beatVoices[1]) beatVoices[1].o.frequency.value = +beatHz.value;
+});
+updateBeatUI();
+bindHold(document.getElementById('beatBtn'),
+  ()=>{ const a = makeOsc(440, 0.6); const b = makeOsc(+beatHz.value, 0.6);
+        beatVoices = [a,b]; active.push(a,b); startScopeMulti(beatVoices,'beatWave',0.42); },
+  ()=>{ beatVoices.forEach(v=>{ releaseVoice(v); active=active.filter(x=>x!==v); }); beatVoices=[]; stopScope('beatWave'); });
+
+// ====== ④ 音色ラボ ======
+const NHARM = 8;
+const harmVals = [1,0,0,0,0,0,0,0];
+const harmBox = document.getElementById('harmonics');
+for(let i=0;i<NHARM;i++){
+  const row = document.createElement('div'); row.className='harm';
+  row.innerHTML = '<div class="num">'+(i+1)+(i===0?'<em>基音</em>':'')+'</div>'
+    + '<input type="range" min="0" max="100" value="'+(i===0?100:0)+'" data-h="'+i+'">'
+    + '<div class="hv" id="hv'+i+'">'+(i===0?100:0)+'</div>';
+  harmBox.appendChild(row);
+}
+harmBox.querySelectorAll('input').forEach(s=>{
+  s.addEventListener('input', ()=>{
+    const i = +s.dataset.h; harmVals[i] = s.value/100;
+    document.getElementById('hv'+i).textContent = s.value;
+    if(timbreVoices.length){ timbreVoices[i].g.gain.setTargetAtTime(voiceGain(i), AC.currentTime, 0.02); }
+  });
+});
+function setPreset(name){
+  const rec = {
+    sine:  [1,0,0,0,0,0,0,0],
+    saw:   [1,1/2,1/3,1/4,1/5,1/6,1/7,1/8],
+    square:[1,0,1/3,0,1/5,0,1/7,0]
+  }[name];
+  for(let i=0;i<NHARM;i++){
+    harmVals[i]=rec[i];
+    const s = harmBox.querySelector('input[data-h="'+i+'"]');
+    s.value = Math.round(rec[i]*100);
+    document.getElementById('hv'+i).textContent = s.value;
+    if(timbreVoices.length){ timbreVoices[i].g.gain.setTargetAtTime(voiceGain(i), AC.currentTime, 0.02); }
+  }
+}
+document.querySelectorAll('#timbre .pill[data-preset]').forEach(p=>{
+  p.addEventListener('click', ()=> setPreset(p.dataset.preset));
+});
+let timbreVoices = [];
+function voiceGain(i){ return harmVals[i]*0.7/Math.sqrt(i+1); }
+bindHold(document.getElementById('timbreBtn'),
+  ()=>{ timbreVoices = [];
+        for(let i=0;i<NHARM;i++){ const v = makeOsc(440*(i+1), voiceGain(i)); timbreVoices.push(v); active.push(v);}
+        startScopeMulti(timbreVoices,'timbreWave'); },
+  ()=>{ timbreVoices.forEach(v=>{ releaseVoice(v); active=active.filter(x=>x!==v);}); timbreVoices=[]; stopScope('timbreWave'); });
+
+// ====== ⑤ 消えた低音 ======
+let fundamental = true;
+document.getElementById('fundOn').addEventListener('click', ()=>{
+  fundamental = !fundamental;
+  const el = document.getElementById('fundOn');
+  el.classList.toggle('on', fundamental);
+  el.querySelector('.st').textContent = fundamental ? 'あり' : 'なし';
+});
+let missVoices = [];
+bindHold(document.getElementById('missBtn'),
+  ()=>{ missVoices = [];
+        const set = fundamental ? [1,2,3,4,5] : [2,3,4,5];
+        const amp = {1:0.9,2:0.7,3:0.5,4:0.35,5:0.25};
+        set.forEach(k=>{ const v = makeOsc(220*k, amp[k]); missVoices.push(v); active.push(v);});      },
+  ()=>{ missVoices.forEach(v=>{ releaseVoice(v); active=active.filter(x=>x!==v);}); missVoices=[]; });
+
+// ====== 波形スコープ ======
+const scopes = {};
+function startScope(voice, canvasId){
+  const an = AC.createAnalyser(); an.fftSize = 1024;
+  voice.g.connect(an);
+  drawScope(an, canvasId);
+}
+function startScopeMulti(voices, canvasId, scale){
+  const an = AC.createAnalyser(); an.fftSize = 1024;
+  // 複数声部の和が±1を超えて表示が頭打ちにならないよう縮めてから測る
+  const g = AC.createGain(); g.gain.value = scale || 0.55;
+  voices.forEach(v=>v.g.connect(g)); g.connect(an);
+  drawScope(an, canvasId);
+}
+function drawScope(an, canvasId){
+  const cv = document.getElementById(canvasId);
+  const ctx = cv.getContext('2d');
+  const dpr = window.devicePixelRatio||1;
+  cv.width = cv.clientWidth*dpr; cv.height = cv.clientHeight*dpr;
+  const buf = new Uint8Array(an.fftSize);
+  let on = true; scopes[canvasId] = ()=>{on=false;};
+  (function loop(){
+    if(!on) return;
+    an.getByteTimeDomainData(buf);
+    ctx.clearRect(0,0,cv.width,cv.height);
+    const grad = ctx.createLinearGradient(0,0,cv.width,0);
+    grad.addColorStop(0,'#5aa2e8'); grad.addColorStop(.5,'#f0b03c'); grad.addColorStop(1,'#5aa2e8');
+    ctx.lineWidth = 2.2*dpr; ctx.strokeStyle = grad;
+    ctx.shadowColor = '#f0b03c66'; ctx.shadowBlur = 8*dpr;
+    ctx.beginPath();
+    for(let i=0;i<buf.length;i++){
+      const x = i/buf.length*cv.width;
+      const y = (buf[i]/128-1)*cv.height*0.45 + cv.height/2;
+      i?ctx.lineTo(x,y):ctx.moveTo(x,y);
+    }
+    ctx.stroke();
+    requestAnimationFrame(loop);
+  })();
+}
+function stopScope(canvasId){ if(scopes[canvasId]) scopes[canvasId](); }
+
+window.addEventListener('pagehide', stopAll);
+</script>
+</body>
+</html>
